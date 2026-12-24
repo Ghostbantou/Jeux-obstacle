@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>La petite fille esquive les obstacles</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="game-card">
+      <header>
+        <p class="eyebrow">Petit jeu HTML</p>
+        <h1>La petite fille esquive les obstacles</h1>
+        <p class="subtitle">Évite les blocs qui tombent et marque le maximum de points.</p>
+      </header>
+
+      <section class="scoreboard" aria-label="Score">
+        <div>
+          <span>Score</span>
+          <strong id="score">0</strong>
+        </div>
+        <div>
+          <span>Record</span>
+          <strong id="high-score">0</strong>
+        </div>
+      </section>
+
+      <div class="canvas-wrap">
+        <canvas id="game" width="480" height="640" aria-label="Zone de jeu"></canvas>
+        <div id="overlay" class="overlay">
+          <div class="overlay-content">
+            <h2 id="overlay-title">Prête à jouer ?</h2>
+            <p id="overlay-text">Déplace la petite fille avec les flèches, les touches A/D ou ton doigt.</p>
+            <button id="start-button" type="button">Commencer</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="instructions">
+        Utilise les flèches du clavier, les touches A/D ou glisse ton doigt sur le jeu.
+      </p>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>
