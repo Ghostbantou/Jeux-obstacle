@@ -1,29 +1,41 @@
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 const scoreElement = document.getElementById("score");
+const levelElement = document.getElementById("level");
 const highScoreElement = document.getElementById("high-score");
 const overlay = document.getElementById("overlay");
 const overlayTitle = document.getElementById("overlay-title");
 const overlayText = document.getElementById("overlay-text");
 const startButton = document.getElementById("start-button");
+const levelBanner = document.getElementById("level-banner");
 
 const WIDTH = canvas.width;
 const HEIGHT = canvas.height;
 const GROUND_HEIGHT = 54;
-const PLAYER_RADIUS = 36;
+const PLAYER_RADIUS = 40;
+const POINTS_PER_LEVEL = 100;
 const STORAGE_KEY = "petite-fille-obstacles-record";
 
 const keys = new Set();
 const obstacles = [];
 const colors = ["#ef476f", "#f78c6b", "#ffd166", "#06d6a0", "#118ab2"];
+const levelPalettes = [
+  ["#bfe3ff", "#e8f7d4"],
+  ["#ffd6a5", "#fff1e6"],
+  ["#d0f0c0", "#f0fff4"],
+  ["#ffc6ff", "#fff0f6"],
+  ["#c7ceea", "#f0f0ff"],
+];
 
 let state = "idle";
 let score = 0;
+let level = 1;
 let highScore = Number(localStorage.getItem(STORAGE_KEY)) || 0;
 let lastTime = 0;
 let spawnTimer = 0;
-let spawnDelay = 0.85;
+let spawnDelay = 0.9;
 let pointerX = null;
+let levelBannerTimeout;
 
 const player = {
   x: WIDTH / 2,
@@ -36,14 +48,35 @@ girlImage.src = "assets/girl.jpg";
 
 highScoreElement.textContent = highScore;
 
+function getSpawnDelay() {
+  return Math.max(0.32, 0.9 - (level - 1) * 0.08);
+}
+
+function getObstacleSpeed() {
+  return Math.min(220 + (level - 1) * 35, 520) + Math.random() * 20;
+}
+
+function showLevelBanner() {
+  levelBanner.textContent = `Niveau ${level} !`;
+  levelBanner.hidden = false;
+  clearTimeout(levelBannerTimeout);
+  levelBannerTimeout = setTimeout(() => {
+    levelBanner.hidden = true;
+  }, 1400);
+}
+
 function resetGame() {
   score = 0;
+  level = 1;
   obstacles.length = 0;
   spawnTimer = 0;
-  spawnDelay = 0.85;
+  spawnDelay = getSpawnDelay();
   pointerX = null;
   player.x = WIDTH / 2;
   scoreElement.textContent = "0";
+  levelElement.textContent = "1";
+  levelBanner.hidden = true;
+  clearTimeout(levelBannerTimeout);
 }
 
 function startGame() {
@@ -62,22 +95,27 @@ function endGame() {
     highScoreElement.textContent = highScore;
   }
   overlayTitle.textContent = "Partie terminée !";
-  overlayText.textContent = `Tu as marqué ${finalScore} points. Essaie de battre ton record !`;
+  overlayText.textContent = `Tu as marqué ${finalScore} points et atteint le niveau ${level}. Essaie de battre ton record !`;
   startButton.textContent = "Rejouer";
   overlay.hidden = false;
 }
 
 function spawnObstacle() {
-  const size = 46 + Math.random() * 30;
-  obstacles.push({
-    x: 18 + Math.random() * (WIDTH - size - 36),
-    y: -size,
-    size,
-    speed: 220 + Math.min(score * 1.8, 210),
-    color: colors[Math.floor(Math.random() * colors.length)],
-    rotation: Math.random() * Math.PI,
-    spin: (Math.random() - 0.5) * 2.5,
-  });
+  const size = 46 + Math.random() * 30 + Math.min(level - 1, 5) * 3;
+  const doubleChance = Math.min(0.1 + Math.max(level - 4, 0) * 0.06, 0.35);
+  const count = level >= 4 && Math.random() < doubleChance ? 2 : 1;
+
+  for (let index = 0; index < count; index += 1) {
+    obstacles.push({
+      x: 18 + Math.random() * (WIDTH - size - 36),
+      y: -size - index * (size + 20),
+      size,
+      speed: getObstacleSpeed(),
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rotation: Math.random() * Math.PI,
+      spin: (Math.random() - 0.5) * 2.5,
+    });
+  }
 }
 
 function circleHitsObstacle(circleX, circleY, radius, obstacle) {
@@ -105,10 +143,17 @@ function update(delta) {
   score += delta * 10;
   scoreElement.textContent = Math.floor(score);
 
+  const nextLevel = Math.floor(score / POINTS_PER_LEVEL) + 1;
+  if (nextLevel !== level) {
+    level = nextLevel;
+    levelElement.textContent = String(level);
+    showLevelBanner();
+  }
+
+  spawnDelay = getSpawnDelay();
   spawnTimer += delta;
   if (spawnTimer >= spawnDelay) {
     spawnTimer = 0;
-    spawnDelay = Math.max(0.42, 0.85 - score * 0.002);
     spawnObstacle();
   }
 
@@ -129,9 +174,10 @@ function update(delta) {
 }
 
 function drawBackground() {
+  const palette = levelPalettes[(level - 1) % levelPalettes.length];
   const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-  sky.addColorStop(0, "#bfe3ff");
-  sky.addColorStop(1, "#e8f7d4");
+  sky.addColorStop(0, palette[0]);
+  sky.addColorStop(1, palette[1]);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -172,9 +218,11 @@ function drawPlayer() {
   ctx.clip();
 
   if (girlImage.complete && girlImage.naturalWidth > 0) {
-    const sourceSize = 330;
-    const sourceX = (girlImage.naturalWidth - sourceSize) / 2;
-    const sourceY = 130;
+    const sourceSize = girlImage.naturalWidth * 0.57;
+    const sourceX = girlImage.naturalWidth * 0.09;
+    const sourceY = girlImage.naturalHeight * 0.2;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.drawImage(
       girlImage,
       sourceX,
