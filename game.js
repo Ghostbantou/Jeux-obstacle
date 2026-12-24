@@ -1,0 +1,303 @@
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const scoreElement = document.getElementById("score");
+const levelElement = document.getElementById("level");
+const highScoreElement = document.getElementById("high-score");
+const overlay = document.getElementById("overlay");
+const overlayTitle = document.getElementById("overlay-title");
+const overlayText = document.getElementById("overlay-text");
+const startButton = document.getElementById("start-button");
+const levelBanner = document.getElementById("level-banner");
+
+const WIDTH = canvas.width;
+const HEIGHT = canvas.height;
+const GROUND_HEIGHT = 54;
+const PLAYER_RADIUS = 40;
+const POINTS_PER_LEVEL = 100;
+const STORAGE_KEY = "petite-fille-obstacles-record";
+
+const keys = new Set();
+const obstacles = [];
+const colors = ["#ef476f", "#f78c6b", "#ffd166", "#06d6a0", "#118ab2"];
+const levelPalettes = [
+  ["#bfe3ff", "#e8f7d4"],
+  ["#ffd6a5", "#fff1e6"],
+  ["#d0f0c0", "#f0fff4"],
+  ["#ffc6ff", "#fff0f6"],
+  ["#c7ceea", "#f0f0ff"],
+];
+
+let state = "idle";
+let score = 0;
+let level = 1;
+let highScore = Number(localStorage.getItem(STORAGE_KEY)) || 0;
+let lastTime = 0;
+let spawnTimer = 0;
+let spawnDelay = 0.9;
+let pointerX = null;
+let levelBannerTimeout;
+
+const player = {
+  x: WIDTH / 2,
+  y: HEIGHT - GROUND_HEIGHT - PLAYER_RADIUS - 8,
+  speed: 430,
+};
+
+const girlImage = new Image();
+girlImage.src = "assets/girl.jpg";
+
+highScoreElement.textContent = highScore;
+
+function getSpawnDelay() {
+  return Math.max(0.32, 0.9 - (level - 1) * 0.08);
+}
+
+function getObstacleSpeed() {
+  return Math.min(220 + (level - 1) * 35, 520) + Math.random() * 20;
+}
+
+function showLevelBanner() {
+  levelBanner.textContent = `Niveau ${level} !`;
+  levelBanner.hidden = false;
+  clearTimeout(levelBannerTimeout);
+  levelBannerTimeout = setTimeout(() => {
+    levelBanner.hidden = true;
+  }, 1400);
+}
+
+function resetGame() {
+  score = 0;
+  level = 1;
+  obstacles.length = 0;
+  spawnTimer = 0;
+  spawnDelay = getSpawnDelay();
+  pointerX = null;
+  player.x = WIDTH / 2;
+  scoreElement.textContent = "0";
+  levelElement.textContent = "1";
+  levelBanner.hidden = true;
+  clearTimeout(levelBannerTimeout);
+}
+
+function startGame() {
+  resetGame();
+  state = "running";
+  overlay.hidden = true;
+  lastTime = performance.now();
+}
+
+function endGame() {
+  state = "over";
+  const finalScore = Math.floor(score);
+  if (finalScore > highScore) {
+    highScore = finalScore;
+    localStorage.setItem(STORAGE_KEY, String(highScore));
+    highScoreElement.textContent = highScore;
+  }
+  overlayTitle.textContent = "Partie terminée !";
+  overlayText.textContent = `Tu as marqué ${finalScore} points et atteint le niveau ${level}. Essaie de battre ton record !`;
+  startButton.textContent = "Rejouer";
+  overlay.hidden = false;
+}
+
+function spawnObstacle() {
+  const size = 46 + Math.random() * 30 + Math.min(level - 1, 5) * 3;
+  const doubleChance = Math.min(0.1 + Math.max(level - 4, 0) * 0.06, 0.35);
+  const count = level >= 4 && Math.random() < doubleChance ? 2 : 1;
+
+  for (let index = 0; index < count; index += 1) {
+    obstacles.push({
+      x: 18 + Math.random() * (WIDTH - size - 36),
+      y: -size - index * (size + 20),
+      size,
+      speed: getObstacleSpeed(),
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rotation: Math.random() * Math.PI,
+      spin: (Math.random() - 0.5) * 2.5,
+    });
+  }
+}
+
+function circleHitsObstacle(circleX, circleY, radius, obstacle) {
+  const nearestX = Math.max(obstacle.x, Math.min(circleX, obstacle.x + obstacle.size));
+  const nearestY = Math.max(obstacle.y, Math.min(circleY, obstacle.y + obstacle.size));
+  const dx = circleX - nearestX;
+  const dy = circleY - nearestY;
+  return dx * dx + dy * dy < radius * radius * 0.72;
+}
+
+function update(delta) {
+  let direction = 0;
+  if (keys.has("ArrowLeft") || keys.has("KeyA") || keys.has("KeyQ")) direction -= 1;
+  if (keys.has("ArrowRight") || keys.has("KeyD")) direction += 1;
+
+  if (direction !== 0) {
+    pointerX = null;
+    player.x += direction * player.speed * delta;
+  } else if (pointerX !== null) {
+    const difference = pointerX - player.x;
+    player.x += Math.sign(difference) * Math.min(Math.abs(difference), player.speed * delta);
+  }
+
+  player.x = Math.max(PLAYER_RADIUS + 8, Math.min(WIDTH - PLAYER_RADIUS - 8, player.x));
+  score += delta * 10;
+  scoreElement.textContent = Math.floor(score);
+
+  const nextLevel = Math.floor(score / POINTS_PER_LEVEL) + 1;
+  if (nextLevel !== level) {
+    level = nextLevel;
+    levelElement.textContent = String(level);
+    showLevelBanner();
+  }
+
+  spawnDelay = getSpawnDelay();
+  spawnTimer += delta;
+  if (spawnTimer >= spawnDelay) {
+    spawnTimer = 0;
+    spawnObstacle();
+  }
+
+  for (let index = obstacles.length - 1; index >= 0; index -= 1) {
+    const obstacle = obstacles[index];
+    obstacle.y += obstacle.speed * delta;
+    obstacle.rotation += obstacle.spin * delta;
+
+    if (circleHitsObstacle(player.x, player.y, PLAYER_RADIUS, obstacle)) {
+      endGame();
+      return;
+    }
+
+    if (obstacle.y > HEIGHT) {
+      obstacles.splice(index, 1);
+    }
+  }
+}
+
+function drawBackground() {
+  const palette = levelPalettes[(level - 1) % levelPalettes.length];
+  const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+  sky.addColorStop(0, palette[0]);
+  sky.addColorStop(1, palette[1]);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+  for (let index = 0; index < 6; index += 1) {
+    const x = 45 + index * 82;
+    const y = 70 + (index % 3) * 58;
+    ctx.beginPath();
+    ctx.arc(x, y, 18, 0, Math.PI * 2);
+    ctx.arc(x + 22, y + 4, 24, 0, Math.PI * 2);
+    ctx.arc(x + 48, y, 16, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "#8ed081";
+  ctx.fillRect(0, HEIGHT - GROUND_HEIGHT, WIDTH, GROUND_HEIGHT);
+  ctx.fillStyle = "#6db55f";
+  ctx.fillRect(0, HEIGHT - GROUND_HEIGHT, WIDTH, 10);
+}
+
+function drawObstacle(obstacle) {
+  ctx.save();
+  ctx.translate(obstacle.x + obstacle.size / 2, obstacle.y + obstacle.size / 2);
+  ctx.rotate(obstacle.rotation);
+  ctx.fillStyle = obstacle.color;
+  ctx.beginPath();
+  ctx.roundRect(-obstacle.size / 2, -obstacle.size / 2, obstacle.size, obstacle.size, 12);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+  ctx.fillRect(-obstacle.size / 2 + 8, -obstacle.size / 2 + 8, obstacle.size - 16, 8);
+  ctx.restore();
+}
+
+function drawPlayer() {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, PLAYER_RADIUS, 0, Math.PI * 2);
+  ctx.clip();
+
+  if (girlImage.complete && girlImage.naturalWidth > 0) {
+    const sourceSize = girlImage.naturalWidth * 0.57;
+    const sourceX = girlImage.naturalWidth * 0.09;
+    const sourceY = girlImage.naturalHeight * 0.2;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(
+      girlImage,
+      sourceX,
+      sourceY,
+      sourceSize,
+      sourceSize,
+      player.x - PLAYER_RADIUS,
+      player.y - PLAYER_RADIUS,
+      PLAYER_RADIUS * 2,
+      PLAYER_RADIUS * 2,
+    );
+  } else {
+    ctx.fillStyle = "#ffd166";
+    ctx.fillRect(player.x - PLAYER_RADIUS, player.y - PLAYER_RADIUS, PLAYER_RADIUS * 2, PLAYER_RADIUS * 2);
+  }
+  ctx.restore();
+
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, PLAYER_RADIUS, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function draw() {
+  drawBackground();
+  obstacles.forEach(drawObstacle);
+  drawPlayer();
+}
+
+function frame(time) {
+  const delta = Math.min((time - lastTime) / 1000, 0.035);
+  lastTime = time;
+
+  if (state === "running") {
+    update(delta);
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+startButton.addEventListener("click", startGame);
+
+window.addEventListener("keydown", (event) => {
+  if (["ArrowLeft", "ArrowRight", "Space"].includes(event.code)) {
+    event.preventDefault();
+  }
+  keys.add(event.code);
+  if (event.code === "Space" && state !== "running") {
+    startGame();
+  }
+});
+
+window.addEventListener("keyup", (event) => {
+  keys.delete(event.code);
+});
+
+function movePointer(event) {
+  const rect = canvas.getBoundingClientRect();
+  pointerX = ((event.clientX - rect.left) / rect.width) * WIDTH;
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  canvas.setPointerCapture(event.pointerId);
+  movePointer(event);
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  if (event.buttons > 0 || event.pointerType === "touch") {
+    movePointer(event);
+  }
+});
+
+canvas.addEventListener("pointerup", () => {
+  pointerX = null;
+});
+
+requestAnimationFrame(frame);
