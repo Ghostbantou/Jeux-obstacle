@@ -190,3 +190,17 @@ button:focus-visible {
   font-size: 0.9rem;
   line-height: 1.5;
 }
+
+.sound-button {
+  display: block;
+  margin: 12px auto 0;
+  padding: 8px 16px;
+  background: #fff0e2;
+  color: #8a6a5f;
+  font-size: 0.85rem;
+  box-shadow: none;
+}
+
+.sound-button:hover {
+  background: #ffe0c7;
+}
