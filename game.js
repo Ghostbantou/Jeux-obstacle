@@ -223,10 +223,10 @@ function update(delta) {
   }
 
   player.x = Math.max(PLAYER_RADIUS + 8, Math.min(WIDTH - PLAYER_RADIUS - 8, player.x));
-  score += delta * 10;
+  score = Math.max(0, score + delta * 10);
   scoreElement.textContent = Math.floor(score);
 
-  const nextLevel = Math.floor(score / POINTS_PER_LEVEL) + 1;
+  const nextLevel = Math.max(1, Math.floor(score / POINTS_PER_LEVEL) + 1);
   if (nextLevel !== level) {
     level = nextLevel;
     levelElement.textContent = String(level);
@@ -378,7 +378,8 @@ function draw() {
 }
 
 function frame(time) {
-  const delta = Math.min((time - lastTime) / 1000, 0.035);
+  const elapsed = (time - lastTime) / 1000;
+  const delta = Number.isFinite(elapsed) ? Math.max(0, Math.min(elapsed, 0.035)) : 0;
   lastTime = time;
 
   if (state === "running") {
