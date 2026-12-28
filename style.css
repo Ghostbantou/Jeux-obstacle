@@ -1,0 +1,192 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-rounded, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #fff4e6;
+  color: #3d2c29;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at top left, #ffd6a5 0, transparent 45%),
+    radial-gradient(circle at bottom right, #cdeac0 0, transparent 45%),
+    #fff4e6;
+}
+
+.game-card {
+  width: min(100%, 560px);
+  padding: 24px;
+  border: 1px solid #f0d8c4;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 24px 60px rgba(93, 64, 55, 0.16);
+}
+
+header {
+  text-align: center;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: #d96c4f;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  line-height: 1.15;
+}
+
+.subtitle,
+.instructions {
+  color: #765f59;
+}
+
+.subtitle {
+  margin: 10px 0 18px;
+}
+
+.scoreboard {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.scoreboard div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: #fff0e2;
+}
+
+.scoreboard span {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #8a6a5f;
+}
+
+.scoreboard strong {
+  font-size: 1.2rem;
+  color: #d96c4f;
+}
+
+.canvas-wrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #bfe3ff;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  cursor: ew-resize;
+}
+
+.level-banner {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #3d2c29;
+  color: white;
+  font-weight: 800;
+  box-shadow: 0 10px 24px rgba(61, 44, 41, 0.25);
+  pointer-events: none;
+  animation: level-pop 0.3s ease-out;
+}
+
+.level-banner[hidden] {
+  display: none;
+}
+
+@keyframes level-pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(61, 44, 41, 0.42);
+  backdrop-filter: blur(3px);
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.overlay-content {
+  width: min(100%, 340px);
+  padding: 24px;
+  border-radius: 22px;
+  background: #fffdf9;
+  text-align: center;
+  box-shadow: 0 18px 40px rgba(61, 44, 41, 0.25);
+}
+
+.overlay-content h2 {
+  margin: 0 0 8px;
+}
+
+.overlay-content p {
+  margin: 0 0 18px;
+  color: #765f59;
+  line-height: 1.5;
+}
+
+button {
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 26px;
+  background: #d96c4f;
+  color: white;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(217, 108, 79, 0.35);
+}
+
+button:hover {
+  background: #c65b40;
+}
+
+button:focus-visible {
+  outline: 4px solid #ffd166;
+  outline-offset: 3px;
+}
+
+.instructions {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
