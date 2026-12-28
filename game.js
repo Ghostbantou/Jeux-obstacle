@@ -309,13 +309,26 @@ function drawBackground() {
   ctx.fillRect(0, HEIGHT - GROUND_HEIGHT, WIDTH, 10);
 }
 
+function drawRoundedRect(x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  ctx.lineTo(x + radius, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
 function drawObstacle(obstacle) {
   ctx.save();
   ctx.translate(obstacle.x + obstacle.size / 2, obstacle.y + obstacle.size / 2);
   ctx.rotate(obstacle.rotation);
   ctx.fillStyle = obstacle.color;
-  ctx.beginPath();
-  ctx.roundRect(-obstacle.size / 2, -obstacle.size / 2, obstacle.size, obstacle.size, 12);
+  drawRoundedRect(-obstacle.size / 2, -obstacle.size / 2, obstacle.size, obstacle.size, 12);
   ctx.fill();
   ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
   ctx.fillRect(-obstacle.size / 2 + 8, -obstacle.size / 2 + 8, obstacle.size - 16, 8);
