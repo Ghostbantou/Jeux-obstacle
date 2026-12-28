@@ -8,6 +8,7 @@ const overlayTitle = document.getElementById("overlay-title");
 const overlayText = document.getElementById("overlay-text");
 const startButton = document.getElementById("start-button");
 const levelBanner = document.getElementById("level-banner");
+const soundButton = document.getElementById("sound-button");
 
 const WIDTH = canvas.width;
 const HEIGHT = canvas.height;
@@ -19,13 +20,20 @@ const STORAGE_KEY = "petite-fille-obstacles-record";
 const keys = new Set();
 const obstacles = [];
 const colors = ["#ef476f", "#f78c6b", "#ffd166", "#06d6a0", "#118ab2"];
-const levelPalettes = [
-  ["#bfe3ff", "#e8f7d4"],
-  ["#ffd6a5", "#fff1e6"],
-  ["#d0f0c0", "#f0fff4"],
-  ["#ffc6ff", "#fff0f6"],
-  ["#c7ceea", "#f0f0ff"],
+const levelThemes = [
+  { name: "Ciel bleu", sky: ["#bfe3ff", "#e8f7d4"], ground: "#8ed081", groundTop: "#6db55f", decoration: "clouds" },
+  { name: "Coucher de soleil", sky: ["#ffd6a5", "#fff1e6"], ground: "#f4a261", groundTop: "#e76f51", decoration: "sun" },
+  { name: "Forêt enchantée", sky: ["#d0f0c0", "#f0fff4"], ground: "#6db55f", groundTop: "#4f9d69", decoration: "clouds" },
+  { name: "Nuit rose", sky: ["#ffc6ff", "#fff0f6"], ground: "#c77dff", groundTop: "#9d4edd", decoration: "stars" },
+  { name: "Nuit étoilée", sky: ["#364f9b", "#6a4c93"], ground: "#3d5a80", groundTop: "#2c3e50", decoration: "stars" },
 ];
+const melodies = [
+  [261.63, 329.63, 392.0, 329.63],
+  [293.66, 349.23, 440.0, 349.23],
+  [329.63, 392.0, 493.88, 392.0],
+  [261.63, 392.0, 523.25, 392.0],
+];
+const bassLine = [130.81, 174.61, 196.0, 130.81];
 
 let state = "idle";
 let score = 0;
@@ -36,6 +44,10 @@ let spawnTimer = 0;
 let spawnDelay = 0.9;
 let pointerX = null;
 let levelBannerTimeout;
+let audioContext = null;
+let soundEnabled = true;
+let musicTimer = null;
+let musicStep = 0;
 
 const player = {
   x: WIDTH / 2,
@@ -48,6 +60,10 @@ girlImage.src = "assets/girl.jpg";
 
 highScoreElement.textContent = highScore;
 
+function getLevelTheme() {
+  return levelThemes[(level - 1) % levelThemes.length];
+}
+
 function getSpawnDelay() {
   return Math.max(0.32, 0.9 - (level - 1) * 0.08);
 }
@@ -56,13 +72,75 @@ function getObstacleSpeed() {
   return Math.min(220 + (level - 1) * 35, 520) + Math.random() * 20;
 }
 
+function ensureAudio() {
+  if (!audioContext) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    audioContext = new AudioContextClass();
+  }
+  if (audioContext.state === "suspended") {
+    audioContext.resume();
+  }
+}
+
+function playTone(frequency, duration = 0.2, volume = 0.03, type = "sine", delay = 0) {
+  if (!soundEnabled || !audioContext) return;
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  const start = audioContext.currentTime + delay;
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, start);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start(start);
+  oscillator.stop(start + duration + 0.03);
+}
+
+function startMusic() {
+  clearInterval(musicTimer);
+  musicStep = 0;
+  musicTimer = setInterval(() => {
+    if (state !== "running" || !soundEnabled || !audioContext) return;
+    const melody = melodies[(level - 1) % melodies.length];
+    const note = melody[musicStep % melody.length];
+    playTone(note, 0.24, 0.025, "triangle");
+    if (musicStep % 4 === 0) {
+      const bass = bassLine[Math.floor(musicStep / 4) % bassLine.length];
+      playTone(bass, 0.45, 0.018, "sine");
+    }
+    musicStep += 1;
+  }, 350);
+}
+
+function stopMusic() {
+  clearInterval(musicTimer);
+  musicTimer = null;
+}
+
+function playLevelJingle() {
+  [523.25, 659.25, 783.99].forEach((note, index) => {
+    playTone(note, 0.18, 0.035, "triangle", index * 0.12);
+  });
+}
+
+function playGameOverSound() {
+  [392.0, 329.63, 261.63].forEach((note, index) => {
+    playTone(note, 0.25, 0.035, "sine", index * 0.16);
+  });
+}
+
 function showLevelBanner() {
-  levelBanner.textContent = `Niveau ${level} !`;
+  const theme = getLevelTheme();
+  levelBanner.textContent = `Niveau ${level} · ${theme.name}`;
   levelBanner.hidden = false;
   clearTimeout(levelBannerTimeout);
   levelBannerTimeout = setTimeout(() => {
     levelBanner.hidden = true;
   }, 1400);
+  playLevelJingle();
 }
 
 function resetGame() {
@@ -77,17 +155,22 @@ function resetGame() {
   levelElement.textContent = "1";
   levelBanner.hidden = true;
   clearTimeout(levelBannerTimeout);
+  stopMusic();
 }
 
 function startGame() {
+  ensureAudio();
   resetGame();
   state = "running";
   overlay.hidden = true;
   lastTime = performance.now();
+  startMusic();
 }
 
 function endGame() {
   state = "over";
+  stopMusic();
+  playGameOverSound();
   const finalScore = Math.floor(score);
   if (finalScore > highScore) {
     highScore = finalScore;
@@ -173,14 +256,7 @@ function update(delta) {
   }
 }
 
-function drawBackground() {
-  const palette = levelPalettes[(level - 1) % levelPalettes.length];
-  const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-  sky.addColorStop(0, palette[0]);
-  sky.addColorStop(1, palette[1]);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
+function drawClouds() {
   ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
   for (let index = 0; index < 6; index += 1) {
     const x = 45 + index * 82;
@@ -191,10 +267,45 @@ function drawBackground() {
     ctx.arc(x + 48, y, 16, 0, Math.PI * 2);
     ctx.fill();
   }
+}
 
-  ctx.fillStyle = "#8ed081";
+function drawSun() {
+  ctx.fillStyle = "#fff3b0";
+  ctx.beginPath();
+  ctx.arc(WIDTH - 78, 78, 38, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawStars() {
+  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+  for (let index = 0; index < 18; index += 1) {
+    const x = (index * 73 + 31) % WIDTH;
+    const y = 40 + (index * 47) % 260;
+    ctx.beginPath();
+    ctx.arc(x, y, index % 3 === 0 ? 3 : 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawBackground() {
+  const theme = getLevelTheme();
+  const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+  sky.addColorStop(0, theme.sky[0]);
+  sky.addColorStop(1, theme.sky[1]);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+  if (theme.decoration === "sun") {
+    drawSun();
+  } else if (theme.decoration === "stars") {
+    drawStars();
+  } else {
+    drawClouds();
+  }
+
+  ctx.fillStyle = theme.ground;
   ctx.fillRect(0, HEIGHT - GROUND_HEIGHT, WIDTH, GROUND_HEIGHT);
-  ctx.fillStyle = "#6db55f";
+  ctx.fillStyle = theme.groundTop;
   ctx.fillRect(0, HEIGHT - GROUND_HEIGHT, WIDTH, 10);
 }
 
@@ -265,6 +376,18 @@ function frame(time) {
 }
 
 startButton.addEventListener("click", startGame);
+
+soundButton.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  soundButton.textContent = soundEnabled ? "Son : activé" : "Son : coupé";
+  soundButton.setAttribute("aria-pressed", String(soundEnabled));
+  if (soundEnabled) {
+    ensureAudio();
+    if (state === "running") startMusic();
+  } else {
+    stopMusic();
+  }
+});
 
 window.addEventListener("keydown", (event) => {
   if (["ArrowLeft", "ArrowRight", "Space"].includes(event.code)) {
